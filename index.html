@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>STEM Journey Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+
+:root {
+  --accent: #00d4ff;
+  --glass: rgba(255,255,255,0.06);
+  --border: rgba(255,255,255,0.15);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: 'Inter', sans-serif;
+  color: white;
+  background: #080818;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  text-align: center;
+}
+
+canvas { position: fixed; top: 0; left: 0; z-index: -1; }
+
+.screen {
+  display: none;
+  max-width: 700px;
+  width: 90vw;
+  padding: 48px 40px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+}
+
+.active { display: block; animation: fadeIn 0.5s ease; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+h1 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 34px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #fff, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+p { font-size: 18px; line-height: 1.7; color: rgba(255,255,255,0.85); }
+
+.path-buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 24px 0; }
+
+button {
+  padding: 14px 28px;
+  font-size: 17px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.08);
+  color: white;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+
+button:hover { transform: scale(1.07); border-color: var(--accent); background: rgba(0,212,255,0.12); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+button.selected { border-color: var(--accent); background: rgba(0,212,255,0.2); }
+
+.action-btn {
+  background: linear-gradient(135deg, var(--accent), #0099bb);
+  border: none;
+  margin-top: 8px;
+}
+
+#result { margin-top: 20px; font-size: 18px; color: rgba(255,255,255,0.9); min-height: 60px; }
+
+.timeline {
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 2;
+  text-align: left;
+  background: rgba(0,0,0,0.25);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+#finish-btn { display: none; margin-top: 20px; }
+
+#credits {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: transparent;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+#credits.active {
+  display: flex;
+  animation: none;
+}
+
+#credits-scroll {
+  width: 100%;
+  max-width: 620px;
+  padding: 0 40px;
+  text-align: center;
+  transform: translateY(125vh);
+  animation: scrollUp 38s linear forwards;
+}
+
+@keyframes scrollUp {
+  from { transform: translateY(125vh); }
+  85%  { transform: translateY(-55%); animation-timing-function: cubic-bezier(0.1, 0.8, 0.1, 1); }
+  100% { transform: translateY(-65%); }
+}
+
+.credit-block { margin-bottom: 64px; }
+
+.credit-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.credit-name {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 26px;
+  color: #ffffff;
+  line-height: 1.3;
+}
+
+.credit-name.large {
+  font-size: 34px;
+  background: linear-gradient(135deg, #fff, var(--accent));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.credit-divider {
+  width: 60px;
+  height: 1px;
+  background: rgba(255,255,255,0.2);
+  margin: 48px auto;
+}
+
+.credit-quote {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  font-style: italic;
+  color: rgba(255,255,255,0.6);
+  line-height: 1.7;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.student-message {
+  font-family: 'Inter', sans-serif;
+  font-size: 17px;
+  font-style: italic;
+  color: rgba(255,255,255,0.85);
+  line-height: 1.8;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+#credits::before,
+#credits::after {
+  content: '';
+  position: fixed;
+  left: 0; right: 0;
+  height: 160px;
+  z-index: 11;
+  pointer-events: none;
+}
+#credits::before {
+  top: 0;
+  background: linear-gradient(to bottom, #080818 30%, transparent);
+}
+#credits::after {
+  bottom: 0;
+  background: linear-gradient(to top, #080818 30%, transparent);
+}
+
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<!-- START -->
+<div id="start" class="screen active" role="main">
+  <h1>STEM Journey Simulator</h1>
+  <p>Discover where your future could lead...</p>
+  <button id="begin-btn" class="action-btn" aria-label="Begin the simulation">Begin Simulation</button>
+</div>
+
+<!-- CHOICES -->
+<div id="choices" class="screen" role="main" aria-live="polite">
+  <h1>Choose Your Future Path</h1>
+  <div class="path-buttons">
+    <button data-path="scientist" aria-label="Choose Scientist path">Scientist</button>
+    <button data-path="engineer" aria-label="Choose Engineer path">Engineer</button>
+    <button data-path="programmer" aria-label="Choose Programmer path">Programmer</button>
+  </div>
+  <div id="result"></div>
+  <div class="timeline" id="timeline" aria-live="polite"></div>
+  <button id="finish-btn" class="action-btn">Finish Journey</button>
+</div>
+
+<!-- ROLLING CREDITS -->
+<div id="credits" role="region" aria-label="Credits">
+  <div id="credits-scroll">
+
+    <div class="credit-block" style="margin-top: 40px;">
+      <div class="credit-label">Our Holy Cross STEM Journey</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <div class="credit-block">
+      <div class="credit-label">Inspired By</div>
+      <div class="credit-name large">Mr. Coons</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <div class="credit-block">
+      <div class="credit-label">For sparking</div>
+      <div class="credit-name">Curiosity</div>
+    </div>
+
+    <div class="credit-block">
+      <div class="credit-label">For teaching</div>
+      <div class="credit-name">Problem Solving</div>
+    </div>
+
+    <div class="credit-block">
+      <div class="credit-label">For encouraging</div>
+      <div class="credit-name">Collaborative Thinking</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <!-- ── STUDENT MESSAGE 1 ── Replace the text below with your message -->
+    <div class="credit-block">
+      <div class="credit-label">From E.V. Walker </div>
+      <div class="student-message">Mr. Coons, you have been an amazing teacher and mentor to me over these past 4 years! You will be missed at Holy Cross and I am so grateful for all that you have taught me. Thank you for everything!</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <!-- ── STUDENT MESSAGE 2 ── Replace the text below with your message -->
+    <div class="credit-block">
+      <div class="credit-label">From Cat Isolda</div>
+      <div class="student-message">Mr. Coons, I'm gonna miss our off topic chats every day before class started! Thank you for getting me out of my shell and interested in engineering. Best of luck wherever you end up next!!</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <!-- ── STUDENT MESSAGE 3 ── Replace the text below with your message -->
+    <div class="credit-block">
+      <div class="credit-label">From Charles Layne</div>
+      <div class="student-message">Your classes helped me discover my 
+Passion for mechanical engineering, and for that, I am forever grateful. 
+Good luck at the next school! </div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <div class="credit-block">
+      <div class="credit-label">Career Paths Explored</div>
+      <div class="credit-name">Science · Engineering · Programming</div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <div class="credit-block">
+      <div class="credit-quote">
+        "Scientists investigate that which already is;.<br>
+        Engineers create that which has never been."<br><br>
+        — Albert Einstein
+      </div>
+    </div>
+
+    <div class="credit-divider"></div>
+
+    <div class="credit-block">
+      <div class="credit-label">And now...</div>
+      <div class="credit-name large">Thank You</div>
+    </div>
+
+    <div style="height: 60vh;"></div>
+
+  </div>
+</div>
+
+<!-- END / THANK YOU -->
+<div id="end" class="screen" role="main">
+  <h1>Thank You, Mr. Coons!</h1>
+  <p>
+    Your STEM classes gave us a reason to look forward to learning.
+    <br><br>
+    The journeys we take in Science, Engineering, and Technology all begin
+     with a teacher who makes us believe we can change the world.
+    <br><br>
+    Thank you for inspiring us to strive for greatness!
+  </p>
+  <button id="restart-btn" class="action-btn">Restart Simulation</button>
+</div>
+
+<script>
+
+/* ── STAR BACKGROUND ── */
+const canvas = document.getElementById("stars");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+const stars = Array.from({ length: 280 }, () => ({
+  x: Math.random() * canvas.width,
+  y: Math.random() * canvas.height,
+  size: Math.random() * 2 + 0.5,
+  speed: Math.random() * 0.25 + 0.05,
+  opacity: Math.random() * 0.7 + 0.3
+}));
+
+function drawStars() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const star of stars) {
+    ctx.fillStyle = `rgba(255,255,255,${star.opacity})`;
+    ctx.beginPath();
+    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+    ctx.fill();
+    star.y += star.speed;
+    if (star.y > canvas.height) {
+      star.y = 0;
+      star.x = Math.random() * canvas.width;
+    }
+  }
+  requestAnimationFrame(drawStars);
+}
+drawStars();
+
+/* ── JOURNEY DATA ── */
+const paths = {
+  scientist: {
+    message: "You become a scientist, advancing the world's understanding. Your curiosity began through Mr. Coons' STEM classes.",
+    timeline: [
+      " Step 1: Mr. Coons' STEM classes spark interest.",
+      " Step 2: Experiments and questions lead to discoveries.",
+      " Step 3: Research expands human knowledge.",
+      " Step 4: Your discoveries help humanity."
+    ]
+  },
+  engineer: {
+    message: "You become an engineer, designing technology that changes the world. Your journey started through Mr. Coons' STEM classes.",
+    timeline: [
+      " Step 1: Mr. Coons' STEM class introduces engineering concepts.",
+      " Step 2: Building and designing solutions increases your proficiency.",
+      " Step 3: Larger projects challenge your creativity.",
+      " Step 4: Your inventions improve the lives of millions."
+    ]
+  },
+  programmer: {
+    message: "You become a programmer, writing code that powers the future. Your coding journey began through Mr. Coons' STEM classes.",
+    timeline: [
+      " Step 1: Mr. Coons' STEM class introduces basic syntax and logical thought.",
+      " Step 2: You build your first programs.",
+      " Step 3: Complex software challenges your skills.",
+      " Step 4: Your ideas help advance society through technology."
+    ]
+  }
+};
+
+/* ── SCREEN CONTROLS ── */
+function show(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("credits").classList.remove("active");
+  if (id === "credits") {
+    document.getElementById("credits").classList.add("active");
+  } else {
+    document.getElementById(id).classList.add("active");
+  }
+}
+
+/* ── CREDITS then END ── */
+function runCredits() {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+
+  const scroll = document.getElementById("credits-scroll");
+  scroll.style.animation = "none";
+  void scroll.offsetWidth;
+  scroll.style.animation = "";
+
+  document.getElementById("credits").classList.add("active");
+
+  setTimeout(() => {
+    document.getElementById("credits").classList.remove("active");
+    document.getElementById("end").classList.add("active");
+  }, 37100);
+}
+
+/* ── PATH BUTTONS ── */
+document.querySelectorAll("[data-path]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const data = paths[btn.dataset.path];
+
+    document.querySelectorAll("[data-path]").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+
+    document.getElementById("result").innerHTML = `<strong>${data.message}</strong>`;
+    document.getElementById("timeline").innerHTML = data.timeline.join("<br>");
+    document.getElementById("finish-btn").style.display = "inline-block";
+  });
+});
+
+/* ── NAV BUTTONS ── */
+document.getElementById("begin-btn").addEventListener("click", () => show("choices"));
+
+document.getElementById("finish-btn").addEventListener("click", () => runCredits());
+
+document.getElementById("restart-btn").addEventListener("click", () => {
+  document.getElementById("result").innerHTML = "";
+  document.getElementById("timeline").innerHTML = "";
+  document.getElementById("finish-btn").style.display = "none";
+  document.querySelectorAll("[data-path]").forEach(b => b.classList.remove("selected"));
+  show("start");
+});
+
+</script>
+</body>
+</html>
+
